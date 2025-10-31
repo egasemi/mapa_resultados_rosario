@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Comparador de elecciones Rosario</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Plugin leaflet.sync -->
+  <script src="https://unpkg.com/leaflet.sync/L.Map.Sync.js"></script>
+
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+    }
+    #container {
+      display: flex;
+      height: 100%;
+    }
+    #map1, #map2 {
+      flex: 1;
+    }
+    #map1 { border-right: 2px solid #ccc; }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="map1"></div>
+    <div id="map2"></div>
+  </div>
+
+  <script>
+    // Crear los dos mapas
+    const map1 = L.map('map1').setView([-32.9587, -60.6393], 12); // Rosario
+    const map2 = L.map('map2').setView([-32.9587, -60.6393], 12);
+
+    // Fondo base
+    const base1 = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+    }).addTo(map1);
+
+    const base2 = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+    }).addTo(map2);
+
+    // Sincronizar ambos mapas
+    map1.sync(map2);
+    map2.sync(map1);
+
+    // Cargar el GeoJSON (un mismo archivo, pero con distintos estilos según la elección)
+    fetch('circuitos.geojson')
+      .then(res => res.json())
+      .then(data => {
+        // Ejemplo: usar propiedades election_2023 y election_2025 para colorear
+
+        const style1 = f => ({
+          color: '#555',
+          weight: 1,
+          fillColor: colorPorGanador(f.properties.prov_ganador),
+          fillOpacity: opacidadPorComodidad(f.properties.prov_comodidad)
+        });
+
+        const style2 = f => ({
+          color: '#555',
+          weight: 1,
+          fillColor: colorPorGanador(f.properties.nac_ganador),
+          fillOpacity: opacidadPorComodidad(f.properties.nac_comodidad)
+        });
+
+        const layer1 = L.geoJSON(data, {
+          style: style1,
+          onEachFeature: (feature, layer) => {
+            layer.on('click', (e) => handleClick(feature, e));
+/*             layer.bindPopup(
+            `<b>Circuito: ${feature.properties.circuito_n}</b><br>
+              Localidad: ${feature.properties.cabecera}<br>
+              Electores Totales: ${feature.properties.prov_electores}<br>
+              Participación: ${feature.properties.prov_participacion}%<br><br>
+              ${getPopupContent(feature.properties, 'prov')}`) */
+          }
+        }).addTo(map1);
+
+        const layer2 = L.geoJSON(data, {
+          style: style2,
+          onEachFeature: (feature, layer) => {
+            layer.on('click', (e) => handleClick(feature, e));
+/*             layer.bindPopup(
+            `<b>Circuito: ${feature.properties.circuito_n}</b><br>
+              Localidad: ${feature.properties.cabecera}<br>
+              Electores Totales: ${feature.properties.nac_electores}<br>
+              Participación: ${feature.properties.nac_participacion}%<br><br>
+              ${getPopupContent(feature.properties, 'nac')}`
+            ) */
+          }
+        }).addTo(map2);
+
+        function highlight(props, layerClicked) {
+          // Quitar estilos anteriores
+          layer1.resetStyle();
+          layer2.resetStyle();
+
+          // Buscar el mismo circuito en ambos mapas
+          layer1.eachLayer(l => {
+            if (l.feature.properties.id_circuito === props.id_circuito) {
+              l.setStyle({ color: 'yellow', weight: 3 });
+            }
+          });
+          layer2.eachLayer(l => {
+            if (l.feature.properties.id_circuito === props.id_circuito) {
+              l.setStyle({ color: 'yellow', weight: 3 });
+            }
+          });
+        }
+      });
+
+      function aPorcentaje(str) {
+          if(typeof str == "string") {
+            return (parseFloat(str.replace(",","."))*100).toFixed(2)
+        } else {
+            return (parseFloat(str || '0')*100).toFixed(1)
+        }
+      }
+
+      function getPopupContent(props, eleccion) {
+        const candidatos = []
+        if(eleccion == "prov") {
+            candidatos.push(
+                { 
+                    nombre: "Más para Santa Fe",
+                    color: "🟦",
+                    porcentaje: aPorcentaje(props["prov_MONTEVERDE JUAN"]),
+                    comodidad: aPorcentaje(props["prov_comodidad"])
+                },
+                { 
+                    nombre: "La Libertad Avanza",
+                    color: "🟪", 
+                    porcentaje: aPorcentaje(props["prov_ALEART JUAN PEDRO"]),
+                    comodidad: aPorcentaje(props["prov_comodidad"])
+                },
+                { 
+                    nombre: "Unidos", 
+                    color: "🟧", 
+                    porcentaje: aPorcentaje(props["prov_LABAYRU CAROLINA"]) ,
+                    comodidad: aPorcentaje(props["prov_comodidad"])
+                },
+            );
+            } else {
+                candidatos.push(
+                { 
+                    nombre: "Fuerza Patria", 
+                    color: "🟦", 
+                    porcentaje: aPorcentaje(props["nac_CAREN ESTEFANIA TEPP"]),
+                    comodidad: aPorcentaje(props["nac_comodidad"])
+                },
+                { 
+                    nombre: "La Libertad Avanza", 
+                    color: "🟪", 
+                    porcentaje: aPorcentaje(props["nac_AGUSTÍN ANDRES PELLEGRINI"]),
+                    comodidad: aPorcentaje(props["nac_comodidad"])
+                },
+                { 
+                    nombre: "Provincias Unidas", 
+                    color: "🟧", 
+                    porcentaje: aPorcentaje(props["nac_GISELA SCAGLIA"]) ,
+                    comodidad: aPorcentaje(props["nac_comodidad"])
+                },
+            )
+        }
+
+        candidatos.sort((a, b) => b.porcentaje - a.porcentaje);
+
+        return candidatos.map((c, i) => 
+            `<div>${c.color} ${c.nombre}: ${c.porcentaje}%${i == 0 ? ' (+' + c.comodidad + '%)': ''}</div>`
+        ).join("");
+    }
+
+    function opacidadPorComodidad(p) {
+      if (!p) return 0.5;
+      let val = parseFloat(p.toString().replace(',', '.')); // por si viene como "0,65"
+      //val = Math.min(Math.max(val, 0), 1); // limitar entre 0 y 1
+      return 0.5 + 1 * val;
+    }
+
+    function colorPorGanador(ganador) {
+      switch (ganador) {
+        case 'AGUSTÍN ANDRES PELLEGRINI': return '#613583';
+        case 'ALEART JUAN PEDRO': return '#613583';
+        case 'CAREN ESTEFANIA TEPP': return '#4c87e5';
+        case 'MONTEVERDE JUAN': return '#4c87e5';
+        case 'GISELA SCAGLIA': return '#e66100';
+        case 'LABAYRU CAROLINA': return '#e66100';
+        case 'OTROS': return '#9e9e9e';
+        default: return '#cccccc';
+      }
+    }
+
+    function handleClick(feature, e) {
+        const props = feature.properties;
+        const popupHtml1 = `<b>Circuito: ${feature.properties.circuito_n}</b><br>
+              Localidad: ${feature.properties.cabecera}<br>
+              Electores Totales: ${feature.properties.prov_electores}<br>
+              Participación: ${feature.properties.prov_participacion}%<br><br>
+              ${getPopupContent(feature.properties, 'prov')}`;
+        const popupHtml2 = `<b>Circuito: ${feature.properties.circuito_n}</b><br>
+              Localidad: ${feature.properties.cabecera}<br>
+              Electores Totales: ${feature.properties.nac_electores}<br>
+              Participación: ${feature.properties.nac_participacion}%<br><br>
+              ${getPopupContent(feature.properties, 'nac')}`;
+
+        L.popup()
+            .setLatLng(e.latlng)
+            .setContent(popupHtml1)
+            .openOn(map1);
+
+        L.popup()
+            .setLatLng(e.latlng)
+            .setContent(popupHtml2)
+            .openOn(map2);
+    }
+  </script>
+</body>
+</html>
