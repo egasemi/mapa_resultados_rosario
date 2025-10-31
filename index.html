@@ -25,12 +25,30 @@
       flex: 1;
     }
     #map1 { border-right: 2px solid #ccc; }
+        /* Etiquetas superiores */
+    .label {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255,255,255,0.8);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-family: sans-serif;
+      z-index: 999;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
   </style>
 </head>
 <body>
   <div id="container">
-    <div id="map1"></div>
-    <div id="map2"></div>
+    <div id="map1">
+        <div class="label">Generales Provinciales 2025</div>
+    </div>
+    <div id="map2">
+        <div class="label">Generales Nacionales 2025</div>
+    </div>
   </div>
 
   <script>
@@ -52,6 +70,9 @@
     // Sincronizar ambos mapas
     map1.sync(map2);
     map2.sync(map1);
+
+    let currentPopup1 = null;
+    let currentPopup2 = null;
 
     // Cargar el GeoJSON (un mismo archivo, pero con distintos estilos según la elección)
     fetch('circuitos.geojson')
@@ -99,35 +120,33 @@
             ) */
           }
         }).addTo(map2);
-
-        function highlight(props, layerClicked) {
-          // Quitar estilos anteriores
-          layer1.resetStyle();
-          layer2.resetStyle();
-
-          // Buscar el mismo circuito en ambos mapas
-          layer1.eachLayer(l => {
-            if (l.feature.properties.id_circuito === props.id_circuito) {
-              l.setStyle({ color: 'yellow', weight: 3 });
+        map1.on('click', e => {
+          if (!e.originalEvent.target.closest('.leaflet-interactive')) {
+            map1.closePopup();
+            map2.closePopup();
+            layer1.resetStyle();
+            layer2.resetStyle();
+          }
+        });
+        map2.on('click', e => {
+            if (!e.originalEvent.target.closest('.leaflet-interactive')) {
+                map1.closePopup();
+                map2.closePopup();
+                layer1.resetStyle();
+                layer2.resetStyle();
             }
-          });
-          layer2.eachLayer(l => {
-            if (l.feature.properties.id_circuito === props.id_circuito) {
-              l.setStyle({ color: 'yellow', weight: 3 });
-            }
-          });
-        }
+            });
       });
 
-      function aPorcentaje(str) {
-          if(typeof str == "string") {
-            return (parseFloat(str.replace(",","."))*100).toFixed(2)
-        } else {
-            return (parseFloat(str || '0')*100).toFixed(1)
-        }
-      }
+    function aPorcentaje(str) {
+        if(typeof str == "string") {
+        return (parseFloat(str.replace(",","."))*100).toFixed(2)
+    } else {
+        return (parseFloat(str || '0')*100).toFixed(1)
+    }
+    }
 
-      function getPopupContent(props, eleccion) {
+    function getPopupContent(props, eleccion) {
         const candidatos = []
         if(eleccion == "prov") {
             candidatos.push(
@@ -213,12 +232,15 @@
               Participación: ${feature.properties.nac_participacion}%<br><br>
               ${getPopupContent(feature.properties, 'nac')}`;
 
-        L.popup()
+        if (currentPopup1) map1.closePopup(currentPopup1);
+        if (currentPopup2) map2.closePopup(currentPopup2);
+
+        currentPopup1 = L.popup()
             .setLatLng(e.latlng)
             .setContent(popupHtml1)
             .openOn(map1);
 
-        L.popup()
+        currentPopup2 = L.popup()
             .setLatLng(e.latlng)
             .setContent(popupHtml2)
             .openOn(map2);
